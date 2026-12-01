@@ -12,6 +12,13 @@ pub struct Transform<T: RealField> {
 }
 
 impl<T: RealField + ToPrimitive + Copy + Mul<Matrix3<T>, Output = Matrix3<T>>> Transform<T> {
+    pub fn from_position(position: &Point3<T>) -> Self {
+        Self {
+            translation: position.coords,
+            ..Default::default()
+        }
+    }
+
     pub fn from_position_and_rotation(position: Point3<T>, rotation: UnitQuaternion<T>) -> Self {
         Self {
             translation: position.coords,

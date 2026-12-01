@@ -1,13 +1,17 @@
 use nalgebra::{Point3, Vector3};
 
 use crate::{
+    physics::{
+        collisions::{RigidBodyDescriptor, RigidBodyShape},
+        tri_mesh::BoxShape,
+    },
     renderer::{Renderer, UIElement},
     scenes::descriptor::SceneType,
 };
 
 use super::{Anchoring, ElasticMeshType, Scene, SceneDescriptor};
 
-const SCENES_DESCRIPTORS: [SceneDescriptor; 5] = [
+const SCENES_DESCRIPTORS: [SceneDescriptor; 7] = [
     SceneDescriptor {
         name: "Test Compression",
         description: "Test de la compression pour le neo-hookeen",
@@ -49,7 +53,71 @@ const SCENES_DESCRIPTORS: [SceneDescriptor; 5] = [
         description: "Scene de test pour un corps rigide",
         time_step: 0.01,
         scene_type: SceneType::Collisions {
-            n_bodies: 1,
+            bodies: &[RigidBodyDescriptor {
+                shape: RigidBodyShape::Box(BoxShape {
+                    center: Vector3::new(0.0, 0.0, 0.0),
+                    size: Vector3::new(2.0, 1.2, 0.5),
+                }),
+                mass: 1.0,
+                position: Point3::new(0.0, 1.0, 0.0),
+                velocity: Vector3::new(0.0, 0.0, 0.0),
+            }],
+            floor_position: Point3::new(0.0, -1.0, 0.0),
+            floor_normal: Vector3::new(0.0, 1.0, 0.0),
+        },
+    },
+    SceneDescriptor {
+        name: "Test Friction",
+        description: "Scene pour tester la friction",
+        time_step: 0.01,
+        scene_type: SceneType::Collisions {
+            bodies: &[RigidBodyDescriptor {
+                shape: RigidBodyShape::Box(BoxShape {
+                    center: Vector3::new(0.0, 0.0, 0.0),
+                    size: Vector3::new(2.0, 1.2, 0.5),
+                }),
+                mass: 1.0,
+                position: Point3::new(0.0, 1.0, 0.0),
+                velocity: Vector3::new(2.0, 0.0, 0.0),
+            }],
+            floor_position: Point3::new(0.0, -1.0, 0.0),
+            floor_normal: Vector3::new(0.0, 1.0, 0.0),
+        },
+    },
+    SceneDescriptor {
+        name: "Plusieurs boites empilees",
+        description: "Scene de test pour plusieurs corps rigides",
+        time_step: 0.01,
+        scene_type: SceneType::Collisions {
+            bodies: &[
+                RigidBodyDescriptor {
+                    shape: RigidBodyShape::Box(BoxShape {
+                        center: Vector3::new(0.0, 0.0, 0.0),
+                        size: Vector3::new(2.0, 1.2, 0.5),
+                    }),
+                    mass: 1.0,
+                    position: Point3::new(0.0, 1.0, 0.0),
+                    velocity: Vector3::new(0.0, 0.0, 0.0),
+                },
+                RigidBodyDescriptor {
+                    shape: RigidBodyShape::Box(BoxShape {
+                        center: Vector3::new(0.0, 0.0, 0.0),
+                        size: Vector3::new(2.0, 1.2, 0.5),
+                    }),
+                    mass: 1.0,
+                    position: Point3::new(0.0, 3.0, 0.0),
+                    velocity: Vector3::new(0.0, 0.0, 0.0),
+                },
+                RigidBodyDescriptor {
+                    shape: RigidBodyShape::Box(BoxShape {
+                        center: Vector3::new(0.0, 0.0, 0.0),
+                        size: Vector3::new(2.0, 1.2, 0.5),
+                    }),
+                    mass: 1.0,
+                    position: Point3::new(0.0, 6.0, 0.0),
+                    velocity: Vector3::new(0.0, 0.0, 0.0),
+                },
+            ],
             floor_position: Point3::new(0.0, -1.0, 0.0),
             floor_normal: Vector3::new(0.0, 1.0, 0.0),
         },

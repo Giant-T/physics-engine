@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use crate::{
-    physics::detections::body::BodyContact,
+    physics::detections::Contact,
     renderer::{Renderer, UIElement},
 };
 
@@ -12,7 +12,7 @@ pub struct DetectionReport {
     pub leaf_pairs: usize,
     pub duration: Duration,
     pub tests_count: usize,
-    pub contacts: Vec<BodyContact>,
+    pub contacts: Vec<Contact>,
 }
 
 impl UIElement for DetectionReport {

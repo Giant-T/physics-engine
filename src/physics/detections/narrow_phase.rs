@@ -1,10 +1,6 @@
 use nalgebra::{UnitVector3, Vector3};
 
-pub struct Contact {
-    pub point: Vector3<f64>,
-    pub normal: UnitVector3<f64>,
-    pub depth: f64,
-}
+use crate::physics::detections::ContactData;
 
 #[derive(Debug, PartialEq)]
 pub enum ContactDetection {
@@ -28,7 +24,7 @@ impl ContactDetection {
         triangle_a: [Vector3<f64>; 3],
         triangle_b: [&Vector3<f64>; 3],
         epsilon: f64,
-    ) -> Vec<Contact> {
+    ) -> Vec<ContactData> {
         match self {
             Self::PointTriangle => {
                 let mut contacts = Vec::with_capacity(3);
@@ -89,7 +85,7 @@ impl ContactDetection {
         b: &Vector3<f64>,
         c: &Vector3<f64>,
         epsilon: f64,
-    ) -> Option<Contact> {
+    ) -> Option<ContactData> {
         let normal = UnitVector3::new_normalize((b - a).cross(&(c - a)));
         let dist = normal.dot(&(point - a));
 
@@ -111,7 +107,7 @@ impl ContactDetection {
             return None;
         }
 
-        Some(Contact {
+        Some(ContactData {
             point: q,
             normal,
             depth: dist.abs(),
@@ -123,7 +119,7 @@ impl ContactDetection {
         start: &Vector3<f64>,
         end: &Vector3<f64>,
         epsilon: f64,
-    ) -> Option<Contact> {
+    ) -> Option<ContactData> {
         let v = end - start;
         let t = (point - start).dot(&v).clamp(0.0, 1.0);
 
@@ -137,7 +133,7 @@ impl ContactDetection {
 
         let normal = UnitVector3::new_normalize(point - q);
 
-        Some(Contact {
+        Some(ContactData {
             point: q,
             normal,
             depth: dist,
@@ -150,7 +146,7 @@ impl ContactDetection {
         start2: &Vector3<f64>,
         end2: &Vector3<f64>,
         epsilon: f64,
-    ) -> Option<Contact> {
+    ) -> Option<ContactData> {
         let v = end1 - start1;
         let w = end2 - start2;
 
@@ -163,7 +159,7 @@ impl ContactDetection {
                 return None;
             }
 
-            return Some(Contact {
+            return Some(ContactData {
                 point: *start1,
                 normal: UnitVector3::new_normalize(start2 - start1),
                 depth: dist,
@@ -208,7 +204,7 @@ impl ContactDetection {
             return None;
         }
 
-        Some(Contact {
+        Some(ContactData {
             point: c2,
             normal: UnitVector3::new_normalize(c2 - c1),
             depth: dist,

@@ -179,7 +179,7 @@ impl SceneRuntimeImpl for CollisionDetectionSceneRuntime {
             .last_detection_report
             .contacts
             .iter()
-            .map(|contact| contact.contact.point)
+            .map(|contact| contact.data().point)
             .collect();
         self.contacts_renderer.set_points(&contact_points, renderer);
 
@@ -187,7 +187,7 @@ impl SceneRuntimeImpl for CollisionDetectionSceneRuntime {
             .last_detection_report
             .contacts
             .iter()
-            .map(|contact| (contact.contact.normal.into_inner(), contact.contact.point))
+            .map(|contact| (contact.data().normal.into_inner(), contact.data().point))
             .collect();
         self.contact_normals_renderer
             .set_vectors_positions(&contact_normals, renderer);

@@ -13,6 +13,17 @@ use crate::{
     transform::Transform,
 };
 
+pub enum RigidBodyShape {
+    Box(BoxShape),
+}
+
+pub struct RigidBodyDescriptor {
+    pub shape: RigidBodyShape,
+    pub position: Point3<f64>,
+    pub mass: f64,
+    pub velocity: Vector3<f64>,
+}
+
 pub struct RigidBody {
     transform: Rc<Mutex<Transform<f64>>>,
     velocity: Vector3<f64>,
@@ -25,15 +36,34 @@ pub struct RigidBody {
 }
 
 impl RigidBody {
-    pub fn from_box(shape: &BoxShape, mass: f64, renderer: &Renderer) -> Self {
+    pub fn new(descriptor: &RigidBodyDescriptor, renderer: &Renderer) -> Self {
+        match descriptor.shape {
+            RigidBodyShape::Box(ref box_shape) => Self::from_box(
+                box_shape,
+                descriptor.mass,
+                &descriptor.position,
+                &descriptor.velocity,
+                renderer,
+            ),
+        }
+    }
+
+    pub fn from_box(
+        shape: &BoxShape,
+        mass: f64,
+        position: &Point3<f64>,
+        velocity: &Vector3<f64>,
+        renderer: &Renderer,
+    ) -> Self {
         let mesh = TriMesh::from_box(shape);
+        let transform = Rc::new(Mutex::new(Transform::from_position(position)));
         let mesh_renderer = MeshRenderer::new(renderer, mesh.vertices(), &mesh.indices());
-        let transform = Rc::new(Mutex::new(Default::default()));
+        mesh_renderer.update_transform_buffer(&transform.lock().unwrap(), renderer);
         let bounds = AABBTree::build(transform.clone(), &mesh, 0.02, renderer);
 
         Self {
             transform,
-            velocity: Default::default(),
+            velocity: *velocity,
             angular_velocity: Default::default(),
             mass,
             body_inertia: Self::box_inertia(shape, mass),
@@ -54,6 +84,13 @@ impl RigidBody {
     pub fn world_inertia(&self) -> Matrix3<f64> {
         let R = self.transform.lock().unwrap().rotation_matrix();
         let body_inertia_mat = Matrix3::from_diagonal(&self.body_inertia);
+
+        R * body_inertia_mat * R.transpose()
+    }
+
+    pub fn world_inverse_inertia(&self) -> Matrix3<f64> {
+        let R = self.transform.lock().unwrap().rotation_matrix();
+        let body_inertia_mat = Matrix3::from_diagonal(&self.body_inertia.map(|x| 1.0 / x));
 
         R * body_inertia_mat * R.transpose()
     }

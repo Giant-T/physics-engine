@@ -1,5 +1,7 @@
 use nalgebra::{Point3, Vector3};
 
+use crate::physics::collisions::RigidBodyDescriptor;
+
 use super::{Anchoring, ElasticMeshType};
 
 pub enum SceneType {
@@ -12,7 +14,7 @@ pub enum SceneType {
         half_size: f64,
     },
     Collisions {
-        n_bodies: usize,
+        bodies: &'static [RigidBodyDescriptor],
         floor_position: Point3<f64>,
         floor_normal: Vector3<f64>,
     },

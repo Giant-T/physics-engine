@@ -44,11 +44,11 @@ impl SceneRuntime {
                 *n_bodies, *half_size, renderer,
             )),
             SceneType::Collisions {
-                n_bodies,
+                bodies,
                 floor_position,
                 floor_normal,
             } => Self::CollisionsScene(CollisionsSceneRuntime::new(
-                *n_bodies,
+                *bodies,
                 *floor_position,
                 *floor_normal,
                 renderer,

@@ -3,22 +3,10 @@ use std::{rc::Rc, sync::Mutex};
 use nalgebra::{Point3, Vector3, Vector4};
 
 use crate::{
-    physics::{
-        aabb::AABBTree,
-        detections::{narrow_phase::Contact, pair_traversal::PairTraversable},
-        tri_mesh::TriMesh,
-    },
+    physics::{aabb::AABBTree, detections::pair_traversal::PairTraversable, tri_mesh::TriMesh},
     renderer::{MeshRenderer, Renderable, Renderer},
     transform::Transform,
 };
-
-pub struct BodyContact {
-    pub vertex_body: usize,
-    pub vertex: usize,
-    pub triangle_body: usize,
-    pub triangle: usize,
-    pub contact: Contact,
-}
 
 pub struct Body {
     mesh: TriMesh,

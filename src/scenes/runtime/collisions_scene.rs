@@ -3,9 +3,8 @@ use nalgebra::{Point3, UnitVector3, Vector3};
 use crate::{
     physics::{
         GRAVITY,
-        collisions::{Plane, ProjectedGaussSeidelSolver, RigidBody},
-        detections::{ContactDetection, DetectionType, PlaneContact, detect_collisions_with_plane},
-        tri_mesh::BoxShape,
+        collisions::{Plane, ProjectedGaussSeidelSolver, RigidBody, RigidBodyDescriptor},
+        detections::{Contact, ContactDetection, DetectionType, detect_collisions_with_plane},
     },
     ray::Ray,
     renderer::{PointsRenderer, Renderable, Renderer, UIElement},
@@ -18,17 +17,18 @@ pub struct CollisionsSceneRuntime {
     floor: Plane,
     pgs_solver: ProjectedGaussSeidelSolver,
     contacts_renderer: PointsRenderer,
-    last_contacts: Vec<PlaneContact>,
+    last_contacts: Vec<Contact>,
+    body_descriptors: &'static [RigidBodyDescriptor],
 }
 
 impl CollisionsSceneRuntime {
     pub fn new(
-        n_bodies: usize,
+        body_descriptors: &'static [RigidBodyDescriptor],
         floor_position: Point3<f64>,
         floor_normal: Vector3<f64>,
         renderer: &Renderer,
     ) -> Self {
-        let rigid_bodies = Self::build_rigid_bodies(n_bodies, renderer);
+        let rigid_bodies = Self::build_rigid_bodies(body_descriptors, renderer);
         let floor = Plane::new(
             floor_position,
             UnitVector3::new_normalize(floor_normal),
@@ -38,7 +38,7 @@ impl CollisionsSceneRuntime {
         let contacts_renderer = PointsRenderer::from_points(&[], renderer);
         contacts_renderer.set_color(&Vector3::new(1.0, 0.25, 0.0), renderer);
 
-        let pgs_solver = ProjectedGaussSeidelSolver::new(20, 0.1, 0.2);
+        let pgs_solver = ProjectedGaussSeidelSolver::new(10, 0.2, 0.4, 0.2);
 
         Self {
             rigid_bodies,
@@ -46,21 +46,17 @@ impl CollisionsSceneRuntime {
             pgs_solver,
             contacts_renderer,
             last_contacts: vec![],
+            body_descriptors,
         }
     }
 
-    pub fn build_rigid_bodies(n_bodies: usize, renderer: &Renderer) -> Box<[RigidBody]> {
-        (0..n_bodies)
-            .map(|_| {
-                RigidBody::from_box(
-                    &BoxShape {
-                        center: Vector3::zeros(),
-                        size: Vector3::new(2.0, 1.2, 0.5),
-                    },
-                    1.0,
-                    renderer,
-                )
-            })
+    pub fn build_rigid_bodies(
+        descriptors: &[RigidBodyDescriptor],
+        renderer: &Renderer,
+    ) -> Box<[RigidBody]> {
+        descriptors
+            .iter()
+            .map(|descriptor| RigidBody::new(descriptor, renderer))
             .collect()
     }
 }
@@ -73,8 +69,11 @@ impl SceneRuntimeImpl for CollisionsSceneRuntime {
         }
 
         self.last_contacts = detect_collisions_with_plane(&self.rigid_bodies, &self.floor);
-        let contacts = DetectionType::PairTraversal
-            .detect(&self.rigid_bodies, &ContactDetection::PointTriangle);
+        let detection_report =
+            DetectionType::PairTraversal.detect(&self.rigid_bodies, &ContactDetection::EdgeEdge);
+
+        self.last_contacts
+            .extend(detection_report.contacts.into_iter());
 
         self.pgs_solver
             .solve(h, &mut self.rigid_bodies, &self.last_contacts);
@@ -92,14 +91,14 @@ impl SceneRuntimeImpl for CollisionsSceneRuntime {
         let floor_contacts_positions: Box<[Vector3<f64>]> = self
             .last_contacts
             .iter()
-            .map(|contact| contact.contact.point)
+            .map(|contact| contact.data().point)
             .collect();
         self.contacts_renderer
             .set_points(&floor_contacts_positions, renderer);
     }
 
     fn reset(&mut self, renderer: &Renderer) {
-        self.rigid_bodies = Self::build_rigid_bodies(self.rigid_bodies.len(), renderer);
+        self.rigid_bodies = Self::build_rigid_bodies(self.body_descriptors, renderer);
     }
 
     fn select_from_ray(&mut self, ray: &Ray, renderer: &Renderer) {

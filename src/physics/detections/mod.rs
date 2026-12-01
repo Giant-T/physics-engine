@@ -3,16 +3,18 @@ use std::time::Instant;
 use nalgebra::Vector3;
 
 mod body;
+mod contacts;
 mod detection_report;
 mod narrow_phase;
 mod pair_traversal;
 mod plane_body;
 
-pub use body::{Body, BodyContact};
+pub use body::Body;
+pub use contacts::{BodyContact, Contact, ContactData, PlaneContact};
 pub use detection_report::DetectionReport;
 pub use narrow_phase::ContactDetection;
 pub use pair_traversal::{PairTraversable, PairTraversal};
-pub use plane_body::{PlaneContact, detect_collisions_with_plane};
+pub use plane_body::detect_collisions_with_plane;
 
 use crate::physics::aabb::AABB;
 
@@ -39,7 +41,7 @@ impl DetectionType {
         vertex_triangle: usize,
         triangle_body: usize,
         triangle: usize,
-        contacts: &mut Vec<BodyContact>,
+        contacts: &mut Vec<Contact>,
         contact_detection: &ContactDetection,
     ) {
         let corners = bodies[triangle_body].mesh().triangles()[triangle];
@@ -71,12 +73,14 @@ impl DetectionType {
                 .detect(triangle_a, triangle_b, 0.02)
                 .into_iter()
                 .zip(bodies[vertex_body].mesh().triangles()[vertex_triangle].iter())
-                .map(|(contact, vertex)| BodyContact {
-                    vertex_body,
-                    vertex: *vertex as usize,
-                    triangle_body,
-                    triangle,
-                    contact,
+                .map(|(contact, vertex)| {
+                    Contact::BodyContact(BodyContact {
+                        vertex_body,
+                        vertex: *vertex as usize,
+                        triangle_body,
+                        triangle,
+                        data: contact,
+                    })
                 }),
         );
     }
@@ -190,13 +194,13 @@ impl DetectionType {
                             if let Some(contact) =
                                 ContactDetection::point_triangle(&point, &a, &b, &c, 0.02)
                             {
-                                contacts.push(BodyContact {
+                                contacts.push(Contact::BodyContact(BodyContact {
                                     vertex_body,
                                     vertex,
                                     triangle_body,
                                     triangle: t,
-                                    contact,
-                                });
+                                    data: contact,
+                                }));
                             }
                         }
                     }

@@ -1,21 +1,15 @@
 use crate::physics::{
     aabb::AABBBNodeType,
     collisions::Plane,
-    detections::{PairTraversable, narrow_phase::Contact},
+    detections::{Contact, ContactData, PairTraversable, PlaneContact},
 };
-
-pub struct PlaneContact {
-    pub body: usize,
-    pub vertex: usize,
-    pub contact: Contact,
-}
 
 fn test_corners<T: PairTraversable>(
     plane: &Plane,
     rigid_bodies: &[T],
     idx: usize,
     triangle: usize,
-    contacts: &mut Vec<PlaneContact>,
+    contacts: &mut Vec<Contact>,
 ) {
     let rigid_body = &rigid_bodies[idx];
     let corners = rigid_body.mesh().triangles()[triangle];
@@ -31,15 +25,15 @@ fn test_corners<T: PairTraversable>(
 
         if distance < 0.0 {
             let contact_point = vertex - distance * plane.normal().into_inner();
-            contacts.push(PlaneContact {
+            contacts.push(Contact::PlaneContact(PlaneContact {
                 body: idx,
                 vertex: corner as usize,
-                contact: Contact {
+                data: ContactData {
                     point: contact_point,
                     normal: plane.normal().clone(),
                     depth: distance,
                 },
-            });
+            }));
         }
     }
 }
@@ -47,7 +41,7 @@ fn test_corners<T: PairTraversable>(
 pub fn detect_collisions_with_plane<T: PairTraversable>(
     rigid_bodies: &[T],
     plane: &Plane,
-) -> Vec<PlaneContact> {
+) -> Vec<Contact> {
     let mut contacts = Vec::new();
     let count = rigid_bodies.len();
 
