@@ -99,6 +99,10 @@ impl<T: RealField + ToPrimitive + Copy + Mul<Matrix3<T>, Output = Matrix3<T>>> T
         self.point_to_world(&Point3::origin())
     }
 
+    pub fn rotation_matrix(&self) -> Matrix3<T> {
+        *self.rotation.to_rotation_matrix().matrix()
+    }
+
     pub fn position_buffer(&self) -> [f32; 3] {
         self.position().map(|x| x.to_f32().unwrap()).into()
     }
@@ -134,6 +138,10 @@ impl<T: RealField + ToPrimitive + Copy + Mul<Matrix3<T>, Output = Matrix3<T>>> T
     pub fn update_rotation_from_pitch_yaw(&mut self, pitch: T, yaw: T) {
         self.rotation = UnitQuaternion::from_axis_angle(&Vector3::y_axis(), yaw)
             * UnitQuaternion::from_axis_angle(&Vector3::x_axis(), pitch);
+    }
+
+    pub fn set_rotation_from_matrix(&mut self, matrix: &Matrix3<T>) {
+        self.rotation = UnitQuaternion::from_matrix(matrix);
     }
 }
 

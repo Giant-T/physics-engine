@@ -6,7 +6,7 @@ use rand::{RngExt, SeedableRng, rngs::StdRng};
 use super::SceneRuntimeImpl;
 use crate::{
     physics::{
-        collisions::{Body, ContactDetection, DetectionReport, DetectionType},
+        detections::{Body, ContactDetection, DetectionReport, DetectionType},
         tri_mesh::TriMesh,
     },
     renderer::{AABBRenderer, PointsRenderer, Renderable, Renderer, UIElement, VectorsRenderer},

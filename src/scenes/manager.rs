@@ -1,3 +1,5 @@
+use nalgebra::{Point3, Vector3};
+
 use crate::{
     renderer::{Renderer, UIElement},
     scenes::descriptor::SceneType,
@@ -5,7 +7,7 @@ use crate::{
 
 use super::{Anchoring, ElasticMeshType, Scene, SceneDescriptor};
 
-const SCENES_DESCRIPTORS: [SceneDescriptor; 4] = [
+const SCENES_DESCRIPTORS: [SceneDescriptor; 5] = [
     SceneDescriptor {
         name: "Test Compression",
         description: "Test de la compression pour le neo-hookeen",
@@ -40,6 +42,16 @@ const SCENES_DESCRIPTORS: [SceneDescriptor; 4] = [
         scene_type: SceneType::CollisionDetections {
             n_bodies: 6,
             half_size: 2.5,
+        },
+    },
+    SceneDescriptor {
+        name: "Un corps rigide",
+        description: "Scene de test pour un corps rigide",
+        time_step: 0.05,
+        scene_type: SceneType::Collisions {
+            n_bodies: 1,
+            floor_position: Point3::new(0.0, -1.0, 0.0),
+            floor_normal: Vector3::new(0.0, 1.0, 0.0),
         },
     },
 ];

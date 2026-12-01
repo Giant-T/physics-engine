@@ -1,3 +1,5 @@
+use nalgebra::{Point3, Vector3};
+
 use super::{Anchoring, ElasticMeshType};
 
 pub enum SceneType {
@@ -8,6 +10,11 @@ pub enum SceneType {
     CollisionDetections {
         n_bodies: usize,
         half_size: f64,
+    },
+    Collisions {
+        n_bodies: usize,
+        floor_position: Point3<f64>,
+        floor_normal: Vector3<f64>,
     },
 }
 

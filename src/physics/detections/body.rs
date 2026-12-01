@@ -3,10 +3,7 @@ use std::{rc::Rc, sync::Mutex};
 use nalgebra::{Point3, Vector3, Vector4};
 
 use crate::{
-    physics::{
-        collisions::{aabb::AABBTree, narrow_phase::Contact},
-        tri_mesh::TriMesh,
-    },
+    physics::{aabb::AABBTree, detections::narrow_phase::Contact, tri_mesh::TriMesh},
     renderer::{MeshRenderer, Renderable, Renderer},
     transform::Transform,
 };

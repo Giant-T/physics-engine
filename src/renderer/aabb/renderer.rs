@@ -2,7 +2,7 @@ use nalgebra::Vector3;
 use wgpu::util::DeviceExt;
 
 use crate::{
-    physics::collisions::AABB,
+    physics::aabb::AABB,
     renderer::{Renderable, Renderer, aabb::AABBInstance},
 };
 

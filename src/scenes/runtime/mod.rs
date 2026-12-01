@@ -1,13 +1,17 @@
 use crate::{
     ray::Ray,
     renderer::{Renderable, Renderer, UIElement},
-    scenes::runtime::collision_detection_scene::CollisionDetectionSceneRuntime,
+    scenes::runtime::{
+        collision_detection_scene::CollisionDetectionSceneRuntime,
+        collisions_scene::CollisionsSceneRuntime,
+    },
 };
 
 use super::descriptor::{SceneDescriptor, SceneType};
 use elastic_scene::ElasticSceneRuntime;
 
 pub mod collision_detection_scene;
+pub mod collisions_scene;
 pub mod elastic_scene;
 
 trait SceneRuntimeImpl {
@@ -23,6 +27,7 @@ trait SceneRuntimeImpl {
 pub enum SceneRuntime {
     ElasticScene(ElasticSceneRuntime),
     CollisionDetectionScene(CollisionDetectionSceneRuntime),
+    CollisionsScene(CollisionsSceneRuntime),
 }
 
 impl SceneRuntime {
@@ -38,6 +43,16 @@ impl SceneRuntime {
             } => Self::CollisionDetectionScene(CollisionDetectionSceneRuntime::new(
                 *n_bodies, *half_size, renderer,
             )),
+            SceneType::Collisions {
+                n_bodies,
+                floor_position,
+                floor_normal,
+            } => Self::CollisionsScene(CollisionsSceneRuntime::new(
+                *n_bodies,
+                *floor_position,
+                *floor_normal,
+                renderer,
+            )),
         }
     }
 
@@ -46,6 +61,9 @@ impl SceneRuntime {
             Self::ElasticScene(elastic_scene) => elastic_scene.update(h),
             Self::CollisionDetectionScene(collision_detection_scene) => {
                 collision_detection_scene.update(h)
+            }
+            SceneRuntime::CollisionsScene(collisions_scene_runtime) => {
+                collisions_scene_runtime.update(h)
             }
         }
     }
@@ -56,6 +74,9 @@ impl SceneRuntime {
             Self::CollisionDetectionScene(collision_detection_scene) => {
                 collision_detection_scene.update_mesh(renderer)
             }
+            SceneRuntime::CollisionsScene(collisions_scene_runtime) => {
+                collisions_scene_runtime.update_mesh(renderer)
+            }
         }
     }
 
@@ -65,6 +86,9 @@ impl SceneRuntime {
             Self::CollisionDetectionScene(collision_detection_scene) => {
                 collision_detection_scene.reset(renderer)
             }
+            SceneRuntime::CollisionsScene(collisions_scene_runtime) => {
+                collisions_scene_runtime.reset(renderer)
+            }
         }
     }
 
@@ -73,6 +97,9 @@ impl SceneRuntime {
             Self::ElasticScene(elastic_scene) => elastic_scene.select_from_ray(ray, renderer),
             Self::CollisionDetectionScene(collision_detection_scene) => {
                 collision_detection_scene.select_from_ray(ray, renderer)
+            }
+            SceneRuntime::CollisionsScene(collisions_scene_runtime) => {
+                collisions_scene_runtime.select_from_ray(ray, renderer)
             }
         }
     }
@@ -85,6 +112,9 @@ impl Renderable for SceneRuntime {
             Self::CollisionDetectionScene(collision_detection_scene) => {
                 collision_detection_scene.render(renderer, render_pass)
             }
+            SceneRuntime::CollisionsScene(collisions_scene_runtime) => {
+                collisions_scene_runtime.render(renderer, render_pass)
+            }
         }
     }
 }
@@ -95,6 +125,9 @@ impl UIElement for SceneRuntime {
             Self::ElasticScene(elastic_scene) => elastic_scene.ui(ui, renderer),
             Self::CollisionDetectionScene(collision_detection_scene) => {
                 collision_detection_scene.ui(ui, renderer)
+            }
+            SceneRuntime::CollisionsScene(collisions_scene_runtime) => {
+                collisions_scene_runtime.ui(ui, renderer)
             }
         }
     }

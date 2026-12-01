@@ -11,6 +11,7 @@ mod camera;
 mod light;
 mod mesh;
 mod pipeline;
+mod plane;
 mod points;
 mod texture;
 mod vectors;
@@ -24,6 +25,7 @@ use texture::Texture;
 pub use aabb::AABBRenderer;
 pub use camera::CameraController;
 pub use mesh::MeshRenderer;
+pub use plane::PlaneRenderer;
 pub use points::PointsRenderer;
 pub use vectors::VectorsRenderer;
 

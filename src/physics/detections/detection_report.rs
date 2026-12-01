@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use crate::{
-    physics::collisions::body::BodyContact,
+    physics::detections::body::BodyContact,
     renderer::{Renderer, UIElement},
 };
 

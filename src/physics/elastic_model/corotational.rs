@@ -1,4 +1,6 @@
-use nalgebra::{Matrix3, Vector3};
+use nalgebra::Matrix3;
+
+use crate::physics::{skew, unskew};
 
 use super::LameParameters;
 
@@ -48,23 +50,6 @@ pub fn compute_P(F: &Matrix3<f64>, lame: &LameParameters) -> Matrix3<f64> {
     let rhs = lame.lambda * corotational_tensor(F, &R).trace() * R;
 
     lhs + rhs
-}
-
-#[rustfmt::skip]
-fn skew(vec: &Vector3<f64>) -> Matrix3<f64> {
-    Matrix3::new(
-        0.0, -vec[2], vec[1],
-        vec[2], 0.0, -vec[0],
-        -vec[1], vec[0], 0.0
-    )
-}
-
-fn unskew(mat: &Matrix3<f64>) -> Vector3<f64> {
-    0.5 * Vector3::new(
-        mat[(2, 1)] - mat[(1, 2)],
-        mat[(0, 2)] - mat[(2, 0)],
-        mat[(1, 0)] - mat[(0, 1)],
-    )
 }
 
 // src: https://julianpanetta.com/pdf/notes/PolarDecompositionDerivative.pdf

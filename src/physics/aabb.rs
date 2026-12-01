@@ -3,7 +3,7 @@ use std::{rc::Rc, sync::Mutex};
 use nalgebra::{Point3, Vector3};
 
 use crate::{
-    physics::tri_mesh::TriMesh,
+    physics::{collisions::Plane, tri_mesh::TriMesh},
     renderer::{AABBRenderer, Renderable, Renderer},
     transform::Transform,
 };
@@ -63,6 +63,15 @@ impl AABB {
         let overlap = a.half_extents + b.half_extents - (a.center - b.center).abs();
 
         overlap.min() >= 0.0
+    }
+
+    pub fn intersects_plane(&self, plane: &Plane) -> bool {
+        let plane_normal = plane.normal();
+
+        let r = self.half_extents.dot(&plane_normal.abs());
+        let dist = plane_normal.dot(&(self.center - plane.position()));
+
+        dist.abs() <= r
     }
 
     pub fn fuse(aabb1: &Self, aabb2: &Self) -> Self {
