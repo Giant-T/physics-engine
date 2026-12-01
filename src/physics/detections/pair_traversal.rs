@@ -1,19 +1,35 @@
-use super::{AABB, Body};
+use std::{rc::Rc, sync::Mutex};
+
+use nalgebra::Vector3;
+
+use crate::{
+    physics::{aabb::AABBTree, tri_mesh::TriMesh},
+    transform::Transform,
+};
+
+use super::AABB;
 
 pub struct TrianglePair {
     pub a: usize,
     pub b: usize,
 }
 
-pub struct PairTraversal<'a> {
-    body_a: &'a Body,
-    body_b: &'a Body,
+pub struct PairTraversal<'a, T: PairTraversable> {
+    body_a: &'a T,
+    body_b: &'a T,
     leaf_pairs: Vec<TrianglePair>,
     bounds_tests: usize,
 }
 
-impl<'a> PairTraversal<'a> {
-    pub fn new(body_a: &'a Body, body_b: &'a Body) -> Self {
+pub trait PairTraversable {
+    fn bounds(&self) -> &AABBTree;
+    fn transform(&self) -> Rc<Mutex<Transform<f64>>>;
+    fn mesh(&self) -> &TriMesh;
+    fn world_vertices(&self) -> Vec<Vector3<f64>>;
+}
+
+impl<'a, T: PairTraversable> PairTraversal<'a, T> {
+    pub fn new(body_a: &'a T, body_b: &'a T) -> Self {
         Self {
             body_a,
             body_b,

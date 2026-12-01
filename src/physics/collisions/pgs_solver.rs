@@ -4,7 +4,7 @@ use nalgebra::{
     ArrayStorage, Matrix, Matrix1, Matrix3, U1, U12, UnitVector3, Vector, Vector1, Vector3,
 };
 
-use crate::physics::collisions::{PlaneContact, RigidBody};
+use crate::physics::{collisions::RigidBody, detections::PlaneContact};
 
 type Matrix12x12<T> = Matrix<T, U12, U12, ArrayStorage<T, 12, 12>>;
 type Matrix1x12<T> = Matrix<T, U1, U12, ArrayStorage<T, 1, 12>>;

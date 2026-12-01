@@ -1,6 +1,7 @@
 use crate::physics::{
     aabb::AABBBNodeType,
-    collisions::{Plane, RigidBody, contact::Contact},
+    collisions::Plane,
+    detections::{PairTraversable, narrow_phase::Contact},
 };
 
 pub struct PlaneContact {
@@ -9,9 +10,9 @@ pub struct PlaneContact {
     pub contact: Contact,
 }
 
-fn test_corners(
+fn test_corners<T: PairTraversable>(
     plane: &Plane,
-    rigid_bodies: &[RigidBody],
+    rigid_bodies: &[T],
     idx: usize,
     triangle: usize,
     contacts: &mut Vec<PlaneContact>,
@@ -43,8 +44,8 @@ fn test_corners(
     }
 }
 
-pub fn detect_collisions_with_plane(
-    rigid_bodies: &[RigidBody],
+pub fn detect_collisions_with_plane<T: PairTraversable>(
+    rigid_bodies: &[T],
     plane: &Plane,
 ) -> Vec<PlaneContact> {
     let mut contacts = Vec::new();
@@ -62,30 +63,30 @@ pub fn detect_collisions_with_plane(
     contacts
 }
 
-struct PlaneContactTraversal<'a> {
+struct PlaneContactTraversal<'a, T: PairTraversable> {
     plane: &'a Plane,
-    rigid_body: &'a RigidBody,
+    body: &'a T,
     leaves: Vec<usize>,
 }
 
-impl<'a> PlaneContactTraversal<'a> {
-    pub fn new(plane: &'a Plane, rigid_body: &'a RigidBody) -> Self {
+impl<'a, T: PairTraversable> PlaneContactTraversal<'a, T> {
+    pub fn new(plane: &'a Plane, body: &'a T) -> Self {
         Self {
             plane,
-            rigid_body,
+            body,
             leaves: Vec::new(),
         }
     }
 
     pub fn run(&mut self) {
-        self.descend(self.rigid_body.bounds().root());
+        self.descend(self.body.bounds().root());
     }
 
     fn descend(&mut self, node: usize) {
-        let transform = self.rigid_body.transform();
+        let transform = self.body.transform();
         let transform = transform.lock().unwrap();
 
-        let aabb_node = &self.rigid_body.bounds().nodes()[node];
+        let aabb_node = &self.body.bounds().nodes()[node];
         let aabb = aabb_node.bounds.transform(&transform);
 
         drop(transform);

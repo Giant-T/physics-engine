@@ -1,10 +1,11 @@
 use std::{rc::Rc, sync::Mutex};
 
-use nalgebra::{Matrix3, Point3, Vector3};
+use nalgebra::{Matrix3, Point3, Vector3, Vector4};
 
 use crate::{
     physics::{
         aabb::AABBTree,
+        detections::PairTraversable,
         skew,
         tri_mesh::{BoxShape, TriMesh},
     },
@@ -108,18 +109,6 @@ impl RigidBody {
             .set_rotation_from_matrix(&new_rotation);
     }
 
-    pub fn bounds(&self) -> &AABBTree {
-        &self.bounds
-    }
-
-    pub fn mesh(&self) -> &TriMesh {
-        &self.mesh
-    }
-
-    pub fn transform(&self) -> Rc<Mutex<Transform<f64>>> {
-        self.transform.clone()
-    }
-
     pub fn position(&self) -> Point3<f64> {
         self.transform.lock().unwrap().position()
     }
@@ -142,6 +131,30 @@ impl RigidBody {
 
     pub fn mass(&self) -> f64 {
         self.mass
+    }
+}
+
+impl PairTraversable for RigidBody {
+    fn bounds(&self) -> &AABBTree {
+        &self.bounds
+    }
+
+    fn mesh(&self) -> &TriMesh {
+        &self.mesh
+    }
+
+    fn transform(&self) -> Rc<Mutex<Transform<f64>>> {
+        self.transform.clone()
+    }
+
+    fn world_vertices(&self) -> Vec<Vector3<f64>> {
+        let transform = self.transform.lock().unwrap();
+        let matrix = transform.matrix();
+        self.mesh
+            .vertices()
+            .iter()
+            .map(|vertex| (matrix * Vector4::new(vertex.x, vertex.y, vertex.z, 1.0)).xyz())
+            .collect()
     }
 }
 

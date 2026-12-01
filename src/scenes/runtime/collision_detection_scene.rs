@@ -6,7 +6,7 @@ use rand::{RngExt, SeedableRng, rngs::StdRng};
 use super::SceneRuntimeImpl;
 use crate::{
     physics::{
-        detections::{Body, ContactDetection, DetectionReport, DetectionType},
+        detections::{Body, ContactDetection, DetectionReport, DetectionType, PairTraversable},
         tri_mesh::TriMesh,
     },
     renderer::{AABBRenderer, PointsRenderer, Renderable, Renderer, UIElement, VectorsRenderer},
@@ -197,7 +197,7 @@ impl SceneRuntimeImpl for CollisionDetectionSceneRuntime {
         self.bodies = Self::build_bodies(self.bodies.len(), self.half_size, renderer);
     }
 
-    fn select_from_ray(&mut self, ray: &crate::ray::Ray, renderer: &Renderer) {
+    fn select_from_ray(&mut self, _: &crate::ray::Ray, _: &Renderer) {
         return; // Ne fait rien pour le moment
     }
 }

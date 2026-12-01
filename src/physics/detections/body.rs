@@ -3,7 +3,11 @@ use std::{rc::Rc, sync::Mutex};
 use nalgebra::{Point3, Vector3, Vector4};
 
 use crate::{
-    physics::{aabb::AABBTree, detections::narrow_phase::Contact, tri_mesh::TriMesh},
+    physics::{
+        aabb::AABBTree,
+        detections::{narrow_phase::Contact, pair_traversal::PairTraversable},
+        tri_mesh::TriMesh,
+    },
     renderer::{MeshRenderer, Renderable, Renderer},
     transform::Transform,
 };
@@ -76,16 +80,6 @@ impl Body {
         transform.position()
     }
 
-    pub fn world_vertices(&self) -> Vec<Vector3<f64>> {
-        let transform = self.transform.lock().unwrap();
-        let matrix = transform.matrix();
-        self.mesh
-            .vertices()
-            .iter()
-            .map(|vertex| (matrix * Vector4::new(vertex.x, vertex.y, vertex.z, 1.0)).xyz())
-            .collect()
-    }
-
     pub fn radius(&self) -> f64 {
         1.0
     }
@@ -99,20 +93,32 @@ impl Body {
         self.velocity = velocity;
     }
 
-    pub fn mesh(&self) -> &TriMesh {
-        &self.mesh
-    }
-
-    pub fn bounds(&self) -> &AABBTree {
-        &self.bounds
-    }
-
     pub fn bounds_mut(&mut self) -> &mut AABBTree {
         &mut self.bounds
     }
+}
 
-    pub fn transform(&self) -> Rc<Mutex<Transform<f64>>> {
+impl PairTraversable for Body {
+    fn bounds(&self) -> &AABBTree {
+        &self.bounds
+    }
+
+    fn transform(&self) -> Rc<Mutex<Transform<f64>>> {
         self.transform.clone()
+    }
+
+    fn mesh(&self) -> &TriMesh {
+        &self.mesh
+    }
+
+    fn world_vertices(&self) -> Vec<Vector3<f64>> {
+        let transform = self.transform.lock().unwrap();
+        let matrix = transform.matrix();
+        self.mesh
+            .vertices()
+            .iter()
+            .map(|vertex| (matrix * Vector4::new(vertex.x, vertex.y, vertex.z, 1.0)).xyz())
+            .collect()
     }
 }
 

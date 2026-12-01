@@ -3,10 +3,8 @@ use nalgebra::{Point3, UnitVector3, Vector3};
 use crate::{
     physics::{
         GRAVITY,
-        collisions::{
-            Plane, PlaneContact, ProjectedGaussSeidelSolver, RigidBody,
-            detect_collisions_with_plane,
-        },
+        collisions::{Plane, ProjectedGaussSeidelSolver, RigidBody},
+        detections::{ContactDetection, DetectionType, PlaneContact, detect_collisions_with_plane},
         tri_mesh::BoxShape,
     },
     ray::Ray,
@@ -75,6 +73,8 @@ impl SceneRuntimeImpl for CollisionsSceneRuntime {
         }
 
         self.last_contacts = detect_collisions_with_plane(&self.rigid_bodies, &self.floor);
+        let contacts = DetectionType::PairTraversal
+            .detect(&self.rigid_bodies, &ContactDetection::PointTriangle);
 
         self.pgs_solver
             .solve(h, &mut self.rigid_bodies, &self.last_contacts);

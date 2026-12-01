@@ -6,12 +6,13 @@ mod body;
 mod detection_report;
 mod narrow_phase;
 mod pair_traversal;
-
-use pair_traversal::PairTraversal;
+mod plane_body;
 
 pub use body::{Body, BodyContact};
 pub use detection_report::DetectionReport;
 pub use narrow_phase::ContactDetection;
+pub use pair_traversal::{PairTraversable, PairTraversal};
+pub use plane_body::{PlaneContact, detect_collisions_with_plane};
 
 use crate::physics::aabb::AABB;
 
@@ -21,15 +22,19 @@ pub enum DetectionType {
 }
 
 impl DetectionType {
-    pub fn detect(&self, bodies: &[Body], contact_detection: &ContactDetection) -> DetectionReport {
+    pub fn detect<T: PairTraversable>(
+        &self,
+        bodies: &[T],
+        contact_detection: &ContactDetection,
+    ) -> DetectionReport {
         match self {
             DetectionType::PairTraversal => Self::detect_pair_traversal(bodies, contact_detection),
             DetectionType::BruteForce => Self::detect_brute_force(bodies),
         }
     }
 
-    fn test_triangle(
-        bodies: &[Body],
+    fn test_triangle<T: PairTraversable>(
+        bodies: &[T],
         vertex_body: usize,
         vertex_triangle: usize,
         triangle_body: usize,
@@ -76,8 +81,8 @@ impl DetectionType {
         );
     }
 
-    fn detect_pair_traversal(
-        bodies: &[Body],
+    fn detect_pair_traversal<T: PairTraversable>(
+        bodies: &[T],
         contact_detection: &ContactDetection,
     ) -> DetectionReport {
         let start = Instant::now();
@@ -131,7 +136,7 @@ impl DetectionType {
         }
     }
 
-    fn detect_brute_force(bodies: &[Body]) -> DetectionReport {
+    fn detect_brute_force<T: PairTraversable>(bodies: &[T]) -> DetectionReport {
         let start = Instant::now();
         let count = bodies.len();
 
