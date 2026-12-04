@@ -19,12 +19,27 @@ impl Contact {
             Contact::PlaneContact(plane_contact) => plane_contact.body,
         }
     }
+
+    pub fn ty(&self) -> &ContactType {
+        match self {
+            Contact::BodyContact(body_contact) => &body_contact.data.ty,
+            Contact::PlaneContact(plane_contact) => &plane_contact.data.ty,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum ContactType {
+    PointSurface,
+    EdgeEdge,
+    PointEdge,
 }
 
 pub struct ContactData {
     pub point: Vector3<f64>,
     pub normal: UnitVector3<f64>,
     pub depth: f64,
+    pub ty: ContactType,
 }
 
 pub struct BodyContact {

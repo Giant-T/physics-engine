@@ -2,7 +2,7 @@ use nalgebra::{Point3, Vector3};
 
 use crate::{
     physics::{
-        collisions::{RigidBodyDescriptor, RigidBodyShape},
+        collisions::{FrictionSolveMethod, RigidBodyDescriptor, RigidBodyShape},
         tri_mesh::BoxShape,
     },
     renderer::{Renderer, UIElement},
@@ -11,7 +11,7 @@ use crate::{
 
 use super::{Anchoring, ElasticMeshType, Scene, SceneDescriptor};
 
-const SCENES_DESCRIPTORS: [SceneDescriptor; 7] = [
+const SCENES_DESCRIPTORS: [SceneDescriptor; 9] = [
     SceneDescriptor {
         name: "Test Compression",
         description: "Test de la compression pour le neo-hookeen",
@@ -19,6 +19,7 @@ const SCENES_DESCRIPTORS: [SceneDescriptor; 7] = [
         scene_type: SceneType::Elastic {
             mesh_type: ElasticMeshType::Box(4, 4, 4, 0.08),
             anchoring: Anchoring::Bottom(1e-9),
+            show_compression: true,
         },
     },
     SceneDescriptor {
@@ -28,6 +29,7 @@ const SCENES_DESCRIPTORS: [SceneDescriptor; 7] = [
         scene_type: SceneType::Elastic {
             mesh_type: ElasticMeshType::Box(12, 3, 3, 0.08),
             anchoring: Anchoring::LeftFace(1e-9),
+            show_compression: false,
         },
     },
     SceneDescriptor {
@@ -37,6 +39,7 @@ const SCENES_DESCRIPTORS: [SceneDescriptor; 7] = [
         scene_type: SceneType::Elastic {
             mesh_type: ElasticMeshType::File("data/bunny_coarser.mesh"),
             anchoring: Anchoring::Bottom(0.06),
+            show_compression: false,
         },
     },
     SceneDescriptor {
@@ -51,8 +54,10 @@ const SCENES_DESCRIPTORS: [SceneDescriptor; 7] = [
     SceneDescriptor {
         name: "Un corps rigide",
         description: "Scene de test pour un corps rigide",
-        time_step: 0.01,
+        time_step: 0.005,
         scene_type: SceneType::Collisions {
+            friction: 0.2,
+            friction_solve_method: FrictionSolveMethod::CoupleFrictionAndNormal,
             bodies: &[RigidBodyDescriptor {
                 shape: RigidBodyShape::Box(BoxShape {
                     center: Vector3::new(0.0, 0.0, 0.0),
@@ -69,8 +74,10 @@ const SCENES_DESCRIPTORS: [SceneDescriptor; 7] = [
     SceneDescriptor {
         name: "Test Friction",
         description: "Scene pour tester la friction",
-        time_step: 0.01,
+        time_step: 0.005,
         scene_type: SceneType::Collisions {
+            friction: 0.2,
+            friction_solve_method: FrictionSolveMethod::CoupleFrictionAndNormal,
             bodies: &[RigidBodyDescriptor {
                 shape: RigidBodyShape::Box(BoxShape {
                     center: Vector3::new(0.0, 0.0, 0.0),
@@ -78,40 +85,91 @@ const SCENES_DESCRIPTORS: [SceneDescriptor; 7] = [
                 }),
                 mass: 1.0,
                 position: Point3::new(0.0, 1.0, 0.0),
-                velocity: Vector3::new(2.0, 0.0, 0.0),
+                velocity: Vector3::new(5.0, 0.0, 0.0),
             }],
             floor_position: Point3::new(0.0, -1.0, 0.0),
             floor_normal: Vector3::new(0.0, 1.0, 0.0),
         },
     },
     SceneDescriptor {
+        name: "Test Friction Découplée",
+        description: "Scene pour tester la friction",
+        time_step: 0.005,
+        scene_type: SceneType::Collisions {
+            friction: 0.8,
+            friction_solve_method: FrictionSolveMethod::DecoupleFrictionAndNormal,
+            bodies: &[RigidBodyDescriptor {
+                shape: RigidBodyShape::Box(BoxShape {
+                    center: Vector3::new(0.0, 0.0, 0.0),
+                    size: Vector3::new(2.0, 1.2, 0.5),
+                }),
+                mass: 1.0,
+                position: Point3::new(0.0, 0.0, 0.0),
+                velocity: Vector3::new(0.0, 0.0, 0.0),
+            }],
+            floor_position: Point3::new(0.0, -1.0, 0.0),
+            floor_normal: Vector3::new(0.2588, 0.9659, 0.0),
+        },
+    },
+    SceneDescriptor {
+        name: "Test Friction Couplée",
+        description: "Scene pour tester la friction",
+        time_step: 0.005,
+        scene_type: SceneType::Collisions {
+            friction: 0.8,
+            friction_solve_method: FrictionSolveMethod::CoupleFrictionAndNormal,
+            bodies: &[RigidBodyDescriptor {
+                shape: RigidBodyShape::Box(BoxShape {
+                    center: Vector3::new(0.0, 0.0, 0.0),
+                    size: Vector3::new(2.0, 1.2, 0.5),
+                }),
+                mass: 1.0,
+                position: Point3::new(0.0, 0.0, 0.0),
+                velocity: Vector3::new(0.0, 0.0, 0.0),
+            }],
+            floor_position: Point3::new(0.0, -1.0, 0.0),
+            floor_normal: Vector3::new(0.2588, 0.9659, 0.0),
+        },
+    },
+    SceneDescriptor {
         name: "Plusieurs boites empilees",
         description: "Scene de test pour plusieurs corps rigides",
-        time_step: 0.01,
+        time_step: 0.005,
         scene_type: SceneType::Collisions {
+            friction: 0.2,
+            friction_solve_method: FrictionSolveMethod::CoupleFrictionAndNormal,
             bodies: &[
                 RigidBodyDescriptor {
                     shape: RigidBodyShape::Box(BoxShape {
                         center: Vector3::new(0.0, 0.0, 0.0),
-                        size: Vector3::new(2.0, 1.2, 0.5),
+                        size: Vector3::new(1.0, 1.0, 1.0),
                     }),
                     mass: 1.0,
-                    position: Point3::new(0.0, 1.0, 0.0),
+                    position: Point3::new(0.0, 0.0, 0.0),
                     velocity: Vector3::new(0.0, 0.0, 0.0),
                 },
                 RigidBodyDescriptor {
                     shape: RigidBodyShape::Box(BoxShape {
                         center: Vector3::new(0.0, 0.0, 0.0),
-                        size: Vector3::new(2.0, 1.2, 0.5),
+                        size: Vector3::new(1.0, 1.0, 1.0),
                     }),
                     mass: 1.0,
-                    position: Point3::new(0.0, 3.0, 0.0),
+                    position: Point3::new(0.0, 2.0, 0.0),
                     velocity: Vector3::new(0.0, 0.0, 0.0),
                 },
                 RigidBodyDescriptor {
                     shape: RigidBodyShape::Box(BoxShape {
                         center: Vector3::new(0.0, 0.0, 0.0),
-                        size: Vector3::new(2.0, 1.2, 0.5),
+                        size: Vector3::new(1.0, 1.0, 1.0),
+                    }),
+                    mass: 1.0,
+                    position: Point3::new(0.0, 4.0, 0.0),
+                    velocity: Vector3::new(0.0, 0.0, 0.0),
+                },
+                RigidBodyDescriptor {
+                    shape: RigidBodyShape::Box(BoxShape {
+                        center: Vector3::new(0.0, 0.0, 0.0),
+                        size: Vector3::new(1.0, 1.0, 1.0),
                     }),
                     mass: 1.0,
                     position: Point3::new(0.0, 6.0, 0.0),

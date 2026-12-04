@@ -33,6 +33,21 @@ impl PlaneRenderer {
             render_pipeline,
         }
     }
+
+    pub fn set_position_normal(
+        &self,
+        position: Point3<f64>,
+        normal: UnitVector3<f64>,
+        renderer: &Renderer,
+    ) {
+        let instance = PlaneInstance {
+            normal: normal.map(|x| x as f32).into(),
+            position: position.map(|x| x as f32).into(),
+        };
+        renderer
+            .queue
+            .write_buffer(&self.plane_buffer, 0, bytemuck::cast_slice(&[instance]));
+    }
 }
 
 impl Renderable for PlaneRenderer {

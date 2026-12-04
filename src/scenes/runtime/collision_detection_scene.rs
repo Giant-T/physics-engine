@@ -160,7 +160,7 @@ impl CollisionDetectionSceneRuntime {
 }
 
 impl SceneRuntimeImpl for CollisionDetectionSceneRuntime {
-    fn update(&mut self, h: f64) {
+    fn update(&mut self, h: f64, _: f64) {
         for body in &mut self.bodies {
             body.step(h);
 

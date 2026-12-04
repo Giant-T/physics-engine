@@ -1,3 +1,5 @@
+use std::f64::consts::PI;
+
 use nalgebra::{Point3, UnitVector3, Vector3};
 
 use crate::renderer::{PlaneRenderer, Renderable, Renderer};
@@ -29,6 +31,10 @@ impl Plane {
 
     pub fn normal(&self) -> &UnitVector3<f64> {
         &self.normal
+    }
+
+    pub fn angle(&self) -> f64 {
+        self.normal.dot(&Vector3::y_axis()).acos() * 180.0 / PI
     }
 }
 

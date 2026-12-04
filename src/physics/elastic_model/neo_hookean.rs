@@ -33,7 +33,7 @@ pub fn energy_density(F: &Matrix3<f64>, lame: &LameParameters) -> f64 {
     let alpha = compute_alpha(lame);
     let Ic = compute_Ic(F);
 
-    lame.mu / 2.0 * (Ic - 3.0) - lame.mu * (J - alpha).powi(2) + lame.lambda / 2.0 * (J - 1.0).ln()
+    lame.mu / 2.0 * (Ic - 3.0) - lame.mu * (J - alpha).powi(2) + lame.lambda / 2.0 * (Ic + 1.0).ln()
 }
 
 pub fn compute_P(F: &Matrix3<f64>, lame: &LameParameters) -> Matrix3<f64> {

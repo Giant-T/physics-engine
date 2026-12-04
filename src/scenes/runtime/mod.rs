@@ -15,7 +15,7 @@ pub mod collisions_scene;
 pub mod elastic_scene;
 
 trait SceneRuntimeImpl {
-    fn update(&mut self, h: f64);
+    fn update(&mut self, h: f64, time: f64);
 
     fn update_mesh(&mut self, renderer: &Renderer);
 
@@ -36,7 +36,13 @@ impl SceneRuntime {
             SceneType::Elastic {
                 mesh_type,
                 anchoring,
-            } => Self::ElasticScene(ElasticSceneRuntime::new(&mesh_type, &anchoring, renderer)),
+                show_compression,
+            } => Self::ElasticScene(ElasticSceneRuntime::new(
+                &mesh_type,
+                &anchoring,
+                *show_compression,
+                renderer,
+            )),
             SceneType::CollisionDetections {
                 n_bodies,
                 half_size,
@@ -44,10 +50,14 @@ impl SceneRuntime {
                 *n_bodies, *half_size, renderer,
             )),
             SceneType::Collisions {
+                friction_solve_method,
+                friction,
                 bodies,
                 floor_position,
                 floor_normal,
             } => Self::CollisionsScene(CollisionsSceneRuntime::new(
+                *friction_solve_method,
+                *friction,
                 *bodies,
                 *floor_position,
                 *floor_normal,
@@ -56,14 +66,14 @@ impl SceneRuntime {
         }
     }
 
-    pub fn update(&mut self, h: f64) {
+    pub fn update(&mut self, h: f64, time: f64) {
         match self {
-            Self::ElasticScene(elastic_scene) => elastic_scene.update(h),
+            Self::ElasticScene(elastic_scene) => elastic_scene.update(h, time),
             Self::CollisionDetectionScene(collision_detection_scene) => {
-                collision_detection_scene.update(h)
+                collision_detection_scene.update(h, time)
             }
             SceneRuntime::CollisionsScene(collisions_scene_runtime) => {
-                collisions_scene_runtime.update(h)
+                collisions_scene_runtime.update(h, time)
             }
         }
     }

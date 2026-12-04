@@ -418,5 +418,23 @@ impl UIElement for ElasticModel {
                     .range(0..=5),
             );
         });
+
+        ui.columns(2, |columns| {
+            columns[0].label("Lamé μ:");
+            columns[1].add(
+                egui::DragValue::new(&mut self.lame.mu)
+                    .speed(0.01)
+                    .range(0..=1000_000_000),
+            );
+        });
+
+        ui.columns(2, |columns| {
+            columns[0].label("Lamé λ:");
+            columns[1].add(
+                egui::DragValue::new(&mut self.lame.lambda)
+                    .speed(0.01)
+                    .range(0..=1000_000_000),
+            );
+        });
     }
 }

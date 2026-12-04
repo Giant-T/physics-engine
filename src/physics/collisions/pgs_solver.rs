@@ -1,8 +1,14 @@
-use std::ops::AddAssign;
+use std::{f64::consts::PI, ops::AddAssign};
 
 use nalgebra::{ArrayStorage, Matrix, Matrix3, U1, U3, U12, UnitVector3, Vector, Vector2, Vector3};
 
-use crate::physics::{collisions::RigidBody, detections::Contact};
+use crate::{
+    physics::{
+        collisions::RigidBody,
+        detections::{Contact, ContactType},
+    },
+    renderer::UIElement,
+};
 
 type Matrix12x12<T> = Matrix<T, U12, U12, ArrayStorage<T, 12, 12>>;
 type Matrix3x12<T> = Matrix<T, U3, U12, ArrayStorage<T, 3, 12>>;
@@ -11,11 +17,66 @@ type Vector12<T> = Vector<T, U12, ArrayStorage<T, 12, 1>>;
 
 const PENETRATION_TOLERANCE: f64 = 1e-4;
 
+#[derive(Clone, PartialEq)]
+enum Collider {
+    RigidBody { id: usize, feature_id: usize },
+    Plane,
+}
+
+#[derive(Clone)]
+struct ContactSolveStateId {
+    contact_type: ContactType,
+    position: Vector3<f64>,
+    obj1: Collider,
+    obj2: Collider,
+}
+
+impl PartialEq for ContactSolveStateId {
+    fn eq(&self, other: &Self) -> bool {
+        self.contact_type == other.contact_type
+            && self.obj1 == other.obj1
+            && self.obj2 == other.obj2
+            && (self.position - other.position).norm() < 1e-6
+    }
+}
+
+impl ContactSolveStateId {
+    pub fn from_contact(contact: &Contact) -> Self {
+        Self {
+            contact_type: *contact.ty(),
+            position: contact.data().point,
+            obj1: Collider::RigidBody {
+                id: contact.body_a(),
+                feature_id: match contact {
+                    Contact::BodyContact(body_contact) => body_contact.vertex,
+                    Contact::PlaneContact(plane_contact) => plane_contact.vertex,
+                },
+            },
+            obj2: match contact {
+                Contact::BodyContact(body_contact) => Collider::RigidBody {
+                    id: body_contact.triangle_body,
+                    feature_id: body_contact.triangle,
+                },
+                Contact::PlaneContact(_) => Collider::Plane,
+            },
+        }
+    }
+}
+
+#[derive(Clone)]
 struct ContactSolveState {
+    id: ContactSolveStateId,
     initial_normal_velocity: f64,
     normal_impulse_total: f64,
     tangent_impulse_total: Vector2<f64>,
     normal_force: f64,
+    last_impulse: Vector3<f64>,
+}
+
+#[derive(Clone, Copy)]
+pub enum FrictionSolveMethod {
+    CoupleFrictionAndNormal,
+    DecoupleFrictionAndNormal,
 }
 
 pub struct ProjectedGaussSeidelSolver {
@@ -23,15 +84,25 @@ pub struct ProjectedGaussSeidelSolver {
     restitution: f64,
     gamma: f64,
     friction: f64,
+    friction_solve_method: FrictionSolveMethod,
+    last_states: Box<[ContactSolveState]>,
 }
 
 impl ProjectedGaussSeidelSolver {
-    pub fn new(max_iter: usize, restitution: f64, gamma: f64, friction: f64) -> Self {
+    pub fn new(
+        max_iter: usize,
+        restitution: f64,
+        gamma: f64,
+        friction: f64,
+        friction_solve_method: FrictionSolveMethod,
+    ) -> Self {
         Self {
             max_iter,
             restitution,
             gamma,
             friction,
+            friction_solve_method,
+            last_states: Box::new([]),
         }
     }
 
@@ -187,6 +258,36 @@ impl ProjectedGaussSeidelSolver {
         (self.gamma / h) * (penetration - PENETRATION_TOLERANCE).max(0.0)
     }
 
+    fn project_coulomb_cone(&self, impulse: &Vector3<f64>) -> Vector3<f64> {
+        let normal = impulse.x.max(0.0);
+        let tangent = impulse.yz();
+        let tangent_norm = tangent.norm();
+
+        let r = self.friction * normal;
+
+        if tangent_norm <= r {
+            return Vector3::new(normal, tangent.x, tangent.y);
+        }
+
+        let projected_tangent = tangent * (r / tangent_norm);
+
+        Vector3::new(normal, projected_tangent.x, projected_tangent.y)
+    }
+
+    fn solve_contact_block(
+        &self,
+        block: &Matrix3<f64>,
+        velocity: &Vector3<f64>,
+        target_velocity: &Vector3<f64>,
+        last_impulse: &Vector3<f64>,
+    ) -> Vector3<f64> {
+        let b = velocity - target_velocity;
+        let inverse_diagonal_block = Matrix3::from_diagonal(&block.diagonal().map(|x| 1.0 / x));
+        let candidate = last_impulse - inverse_diagonal_block * b;
+
+        self.project_coulomb_cone(&candidate)
+    }
+
     fn push(
         idx: usize,
         rigid_bodies: &mut [RigidBody],
@@ -237,7 +338,7 @@ impl ProjectedGaussSeidelSolver {
         }
     }
 
-    pub fn solve(&self, h: f64, rigid_bodies: &mut [RigidBody], contacts: &[Contact]) {
+    pub fn solve(&mut self, h: f64, rigid_bodies: &mut [RigidBody], contacts: &[Contact]) {
         let count = contacts.len();
 
         let mut jacobians = Vec::with_capacity(count);
@@ -288,6 +389,8 @@ impl ProjectedGaussSeidelSolver {
         let mut contact_states: Box<[ContactSolveState]> = (0..count)
             .map(|idx| {
                 let contact = &contacts[idx];
+                let id = ContactSolveStateId::from_contact(contact);
+
                 let rigid_body_a = &rigid_bodies[contact.body_a()];
                 let (velocity_b, angular_velocity_b) =
                     if let Contact::BodyContact(body_contact) = contact {
@@ -296,7 +399,24 @@ impl ProjectedGaussSeidelSolver {
                     } else {
                         (&Vector3::zeros(), &Vector3::zeros())
                     };
+
+                if let Some(state) = self.last_states.iter().find(|state| state.id == id) {
+                    return ContactSolveState {
+                        id,
+                        initial_normal_velocity: Self::contact_velocity(
+                            &jacobians[idx],
+                            rigid_body_a.velocity(),
+                            rigid_body_a.angular_velocity(),
+                            velocity_b,
+                            angular_velocity_b,
+                        )
+                        .x,
+                        ..state.clone()
+                    };
+                }
+
                 ContactSolveState {
+                    id,
                     initial_normal_velocity: Self::contact_velocity(
                         &jacobians[idx],
                         rigid_body_a.velocity(),
@@ -308,97 +428,175 @@ impl ProjectedGaussSeidelSolver {
                     tangent_impulse_total: Vector2::zeros(),
                     normal_impulse_total: 0.0,
                     normal_force: 0.0,
+                    last_impulse: Vector3::zeros(),
                 }
             })
             .collect();
 
-        for _ in 0..self.max_iter {
-            for idx in 0..count {
-                let contact = &contacts[idx];
-                let state = &mut contact_states[idx];
-                let velocity = {
-                    let rigid_body_a = &rigid_bodies[contact.body_a()];
-                    let (velocity_b, angular_velocity_b) =
-                        if let Contact::BodyContact(body_contact) = contact {
-                            let rigid_body_b = &rigid_bodies[body_contact.triangle_body];
-                            (rigid_body_b.velocity(), rigid_body_b.angular_velocity())
-                        } else {
-                            (&Vector3::zeros(), &Vector3::zeros())
-                        };
+        if let FrictionSolveMethod::DecoupleFrictionAndNormal = self.friction_solve_method {
+            for _ in 0..self.max_iter {
+                for idx in 0..count {
+                    let contact = &contacts[idx];
+                    let state = &mut contact_states[idx];
+                    let velocity = {
+                        let rigid_body_a = &rigid_bodies[contact.body_a()];
+                        let (velocity_b, angular_velocity_b) =
+                            if let Contact::BodyContact(body_contact) = contact {
+                                let rigid_body_b = &rigid_bodies[body_contact.triangle_body];
+                                (rigid_body_b.velocity(), rigid_body_b.angular_velocity())
+                            } else {
+                                (&Vector3::zeros(), &Vector3::zeros())
+                            };
 
-                    Self::contact_velocity(
-                        &jacobians[idx],
-                        rigid_body_a.velocity(),
-                        rigid_body_a.angular_velocity(),
-                        velocity_b,
-                        angular_velocity_b,
-                    )
-                };
+                        Self::contact_velocity(
+                            &jacobians[idx],
+                            rigid_body_a.velocity(),
+                            rigid_body_a.angular_velocity(),
+                            velocity_b,
+                            angular_velocity_b,
+                        )
+                    };
 
-                // collisions
-                let bias = self.baumgarte_bias(contact.data().depth, h);
-                let normal_velocity = velocity.x;
-                let normal_total = self.normal_impulse(
-                    normal_velocity,
-                    state.initial_normal_velocity,
-                    mass_of(idx, 0),
-                    bias,
-                    state.normal_impulse_total,
-                );
+                    // collisions
+                    let bias = self.baumgarte_bias(contact.data().depth, h);
+                    let normal_velocity = velocity.x;
+                    let normal_total = self.normal_impulse(
+                        normal_velocity,
+                        state.initial_normal_velocity,
+                        mass_of(idx, 0),
+                        bias,
+                        state.normal_impulse_total,
+                    );
 
-                let delta_normal = normal_total - state.normal_impulse_total;
-                state.normal_impulse_total = normal_total;
-                Self::push(
-                    idx,
-                    rigid_bodies,
-                    contact,
-                    &jacobians,
-                    &inverse_masses_a,
-                    &inertias_a,
-                    &inverse_masses_b,
-                    &inertias_b,
-                    &Vector3::new(delta_normal, 0.0, 0.0),
-                );
+                    let delta_normal = normal_total - state.normal_impulse_total;
+                    state.normal_impulse_total = normal_total;
+                    Self::push(
+                        idx,
+                        rigid_bodies,
+                        contact,
+                        &jacobians,
+                        &inverse_masses_a,
+                        &inertias_a,
+                        &inverse_masses_b,
+                        &inertias_b,
+                        &Vector3::new(delta_normal, 0.0, 0.0),
+                    );
 
-                // friction
-                let velocity = {
-                    let rigid_body_a = &rigid_bodies[contact.body_a()];
-                    let (velocity_b, angular_velocity_b) =
-                        if let Contact::BodyContact(body_contact) = contact {
-                            let rigid_body_b = &rigid_bodies[body_contact.triangle_body];
-                            (rigid_body_b.velocity(), rigid_body_b.angular_velocity())
-                        } else {
-                            (&Vector3::zeros(), &Vector3::zeros())
-                        };
+                    // friction
+                    let velocity = {
+                        let rigid_body_a = &rigid_bodies[contact.body_a()];
+                        let (velocity_b, angular_velocity_b) =
+                            if let Contact::BodyContact(body_contact) = contact {
+                                let rigid_body_b = &rigid_bodies[body_contact.triangle_body];
+                                (rigid_body_b.velocity(), rigid_body_b.angular_velocity())
+                            } else {
+                                (&Vector3::zeros(), &Vector3::zeros())
+                            };
 
-                    Self::contact_velocity(
-                        &jacobians[idx],
-                        rigid_body_a.velocity(),
-                        rigid_body_a.angular_velocity(),
-                        velocity_b,
-                        angular_velocity_b,
-                    )
-                };
-                let tangent_total = self.friction_impulse(
-                    &velocity.yz(),
-                    mass_of(idx, 1),
-                    state.normal_impulse_total,
-                    &state.tangent_impulse_total,
-                );
-                let delta_tangent = tangent_total - state.tangent_impulse_total;
-                state.tangent_impulse_total = tangent_total;
-                Self::push(
-                    idx,
-                    rigid_bodies,
-                    contact,
-                    &jacobians,
-                    &inverse_masses_a,
-                    &inertias_a,
-                    &inverse_masses_b,
-                    &inertias_b,
-                    &Vector3::new(0.0, delta_tangent.x, delta_tangent.y),
-                );
+                        Self::contact_velocity(
+                            &jacobians[idx],
+                            rigid_body_a.velocity(),
+                            rigid_body_a.angular_velocity(),
+                            velocity_b,
+                            angular_velocity_b,
+                        )
+                    };
+                    let tangent_total = self.friction_impulse(
+                        &velocity.yz(),
+                        mass_of(idx, 1),
+                        state.normal_impulse_total,
+                        &state.tangent_impulse_total,
+                    );
+                    let delta_tangent = tangent_total - state.tangent_impulse_total;
+                    state.tangent_impulse_total = tangent_total;
+                    Self::push(
+                        idx,
+                        rigid_bodies,
+                        contact,
+                        &jacobians,
+                        &inverse_masses_a,
+                        &inertias_a,
+                        &inverse_masses_b,
+                        &inertias_b,
+                        &Vector3::new(0.0, delta_tangent.x, delta_tangent.y),
+                    );
+                }
+            }
+        } else {
+            for _ in 0..self.max_iter {
+                for idx in 0..count {
+                    let contact = &contacts[idx];
+                    let state = &mut contact_states[idx];
+                    let velocity = {
+                        let rigid_body_a = &rigid_bodies[contact.body_a()];
+                        let (velocity_b, angular_velocity_b) =
+                            if let Contact::BodyContact(body_contact) = contact {
+                                let rigid_body_b = &rigid_bodies[body_contact.triangle_body];
+                                (rigid_body_b.velocity(), rigid_body_b.angular_velocity())
+                            } else {
+                                (&Vector3::zeros(), &Vector3::zeros())
+                            };
+
+                        Self::contact_velocity(
+                            &jacobians[idx],
+                            rigid_body_a.velocity(),
+                            rigid_body_a.angular_velocity(),
+                            velocity_b,
+                            angular_velocity_b,
+                        )
+                    };
+
+                    let bias = self.baumgarte_bias(contact.data().depth, h);
+                    let target_velocity = Vector3::new(
+                        -self.restitution * state.initial_normal_velocity.min(0.0) + bias,
+                        0.0,
+                        0.0,
+                    );
+
+                    let new_impulse = self.solve_contact_block(
+                        &blocks[idx],
+                        &velocity,
+                        &target_velocity,
+                        &state.last_impulse,
+                    );
+                    let delta_impulse = new_impulse - state.last_impulse;
+
+                    Self::push(
+                        idx,
+                        rigid_bodies,
+                        contact,
+                        &jacobians,
+                        &inverse_masses_a,
+                        &inertias_a,
+                        &inverse_masses_b,
+                        &inertias_b,
+                        &delta_impulse,
+                    );
+
+                    state.last_impulse = new_impulse;
+                }
             }
         }
+
+        self.last_states = contact_states;
+    }
+
+    pub fn reset(&mut self) {
+        self.last_states = Box::new([]);
+    }
+
+    pub fn critical_angle(&self) -> f64 {
+        self.friction.atan() * 180.0 / PI
+    }
+}
+
+impl UIElement for ProjectedGaussSeidelSolver {
+    fn ui(&mut self, ui: &mut egui::Ui, _: &crate::renderer::Renderer) {
+        ui.collapsing("Gauss Seidel Projeté", |ui| {
+            ui.label(format!("Restitution: {:.2}", self.restitution));
+            ui.label(format!("γ: {:.2}", self.gamma));
+            ui.label(format!("Friction: {:.2}", self.friction));
+            ui.label(format!("Angle critique: {:.2}°", self.critical_angle()));
+        });
     }
 }

@@ -7,12 +7,12 @@ use crate::{physics::tet_mesh::TetMesh, transform::Transform};
 
 use super::{Renderable, Renderer, pipeline::BasicRenderPipeline, vertex::Vertex};
 
-// TODO: Ajouter une couleur variable
 pub struct MeshRenderer {
-    pub vertex_buffer: wgpu::Buffer,
-    pub index_buffer: wgpu::Buffer,
-    pub num_indices: u32,
+    vertex_buffer: wgpu::Buffer,
+    index_buffer: wgpu::Buffer,
+    num_indices: u32,
 
+    color_buffer: wgpu::Buffer,
     transform_buffer: wgpu::Buffer,
     bind_group: wgpu::BindGroup,
 
@@ -55,22 +55,41 @@ impl MeshRenderer {
                     contents: bytemuck::cast_slice(Matrix4::<f32>::identity().as_slice()),
                     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 });
+        let color_buffer = renderer
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: None,
+                contents: bytemuck::cast_slice(&Self::random_color()),
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            });
 
         let bind_group_layout =
             renderer
                 .device
                 .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                     label: Some("Model Bind Group Layout"),
-                    entries: &[wgpu::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: wgpu::ShaderStages::VERTEX,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
+                    entries: &[
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 0,
+                            visibility: wgpu::ShaderStages::VERTEX,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Uniform,
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
                         },
-                        count: None,
-                    }],
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 1,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Uniform,
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                    ],
                 });
 
         let bind_group = renderer
@@ -78,10 +97,16 @@ impl MeshRenderer {
             .create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("Model Bind Group"),
                 layout: &bind_group_layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: transform_buffer.as_entire_binding(),
-                }],
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: transform_buffer.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: color_buffer.as_entire_binding(),
+                    },
+                ],
             });
 
         let render_pipeline = BasicRenderPipeline::new(&renderer, &bind_group_layout);
@@ -97,6 +122,7 @@ impl MeshRenderer {
             vertex_buffer,
             index_buffer,
             num_indices,
+            color_buffer,
             transform_buffer,
             bind_group,
             indices,
@@ -134,14 +160,14 @@ impl MeshRenderer {
         let index_buffer = renderer
             .device
             .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: None, // TODO: Potentiellement ajouter des labels
+                label: None,
                 contents: bytemuck::cast_slice(&local_indices),
                 usage: wgpu::BufferUsages::INDEX,
             });
         let vertex_buffer = renderer
             .device
             .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: None, // TODO: Potentiellement ajouter des labels
+                label: None,
                 contents: bytemuck::cast_slice(&vertices),
                 usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             });
@@ -156,22 +182,41 @@ impl MeshRenderer {
                     contents: bytemuck::cast_slice(Matrix4::<f32>::identity().as_slice()),
                     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 });
+        let color_buffer = renderer
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: None,
+                contents: bytemuck::cast_slice(&Self::random_color()),
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            });
 
         let bind_group_layout =
             renderer
                 .device
                 .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                     label: Some("Model Bind Group Layout"),
-                    entries: &[wgpu::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: wgpu::ShaderStages::VERTEX,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
+                    entries: &[
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 0,
+                            visibility: wgpu::ShaderStages::VERTEX,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Uniform,
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
                         },
-                        count: None,
-                    }],
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 1,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Uniform,
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                    ],
                 });
 
         let bind_group = renderer
@@ -179,10 +224,16 @@ impl MeshRenderer {
             .create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("Model Bind Group"),
                 layout: &bind_group_layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: transform_buffer.as_entire_binding(),
-                }],
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: transform_buffer.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: color_buffer.as_entire_binding(),
+                    },
+                ],
             });
 
         let render_pipeline = BasicRenderPipeline::new(&renderer, &bind_group_layout);
@@ -191,12 +242,17 @@ impl MeshRenderer {
             vertex_buffer,
             index_buffer,
             num_indices,
+            color_buffer,
             transform_buffer,
             bind_group,
             render_pipeline,
             indices,
             unique_indices,
         }
+    }
+
+    fn random_color() -> [f32; 3] {
+        [rand::random(), rand::random(), rand::random()]
     }
 
     /**

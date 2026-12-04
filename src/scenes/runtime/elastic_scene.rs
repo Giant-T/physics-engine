@@ -11,7 +11,7 @@ use crate::{
         tet_mesh::TetMesh,
     },
     ray::{Ray, RayDistance},
-    renderer::{MeshRenderer, PointsRenderer, Renderable, Renderer, UIElement},
+    renderer::{MeshRenderer, PlaneRenderer, PointsRenderer, Renderable, Renderer, UIElement},
     scenes::runtime::SceneRuntimeImpl,
 };
 
@@ -45,12 +45,19 @@ pub struct ElasticSceneRuntime {
     selected_point: Option<usize>,
     mesh_renderer: MeshRenderer,
     pins_renderer: PointsRenderer,
+    plane_renderer: PlaneRenderer,
     selected_point_renderer: PointsRenderer,
+    show_compression: bool,
     max_y: f64,
 }
 
 impl ElasticSceneRuntime {
-    pub fn new(mesh_type: &ElasticMeshType, anchoring: &Anchoring, renderer: &Renderer) -> Self {
+    pub fn new(
+        mesh_type: &ElasticMeshType,
+        anchoring: &Anchoring,
+        show_compression: bool,
+        renderer: &Renderer,
+    ) -> Self {
         let mut tet_mesh = match mesh_type {
             ElasticMeshType::File(mesh_path) => TetMesh::load_mesh_file(mesh_path),
             ElasticMeshType::Box(cells_x, cells_y, cells_z, cell_size) => {
@@ -91,13 +98,18 @@ impl ElasticSceneRuntime {
             .fold(solver.x[1], |acc, v| acc.max(v[1]))
             + 0.2;
 
+        let plane_renderer =
+            PlaneRenderer::new(Point3::new(0.0, max_y, 0.0), Vector3::y_axis(), renderer);
+
         Self {
             model,
             solver,
             selected_point: None,
             mesh_renderer,
             pins_renderer,
+            plane_renderer,
             selected_point_renderer,
+            show_compression,
             max_y,
         }
     }
@@ -157,8 +169,10 @@ impl ElasticSceneRuntime {
 }
 
 impl SceneRuntimeImpl for ElasticSceneRuntime {
-    fn update(&mut self, h: f64) {
-        self.restrain();
+    fn update(&mut self, h: f64, _: f64) {
+        if self.show_compression {
+            self.restrain();
+        }
         self.solver.step(h);
     }
 
@@ -222,10 +236,20 @@ impl UIElement for ElasticSceneRuntime {
             }
         });
 
-        ui.columns(2, |columns| {
-            columns[0].label("Valeur y maximale:");
-            columns[1].add(egui::DragValue::new(&mut self.max_y).speed(0.01));
-        });
+        if self.show_compression {
+            ui.columns(2, |columns| {
+                columns[0].label("Valeur y maximale:");
+                let response = columns[1].add(egui::DragValue::new(&mut self.max_y).speed(0.01));
+
+                if response.changed() {
+                    self.plane_renderer.set_position_normal(
+                        Point3::new(0.0, self.max_y, 0.0),
+                        Vector3::y_axis(),
+                        renderer,
+                    );
+                }
+            });
+        }
 
         if let Some(idx) = self.selected_point {
             ui.collapsing(format!("Point sélectionné: {idx}"), |ui| {
@@ -254,6 +278,10 @@ impl Renderable for ElasticSceneRuntime {
 
         if self.selected_point.is_some() {
             self.selected_point_renderer.render(renderer, render_pass);
+        }
+
+        if self.show_compression {
+            self.plane_renderer.render(renderer, render_pass);
         }
     }
 }

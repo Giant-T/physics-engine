@@ -61,7 +61,7 @@ impl Scene {
         self.accumulator += delta_time;
 
         if self.accumulator >= self.descriptor.time_step {
-            self.runtime.update(self.descriptor.time_step);
+            self.runtime.update(self.descriptor.time_step, self.time);
             self.time += self.descriptor.time_step;
 
             self.runtime.update_mesh(renderer);
@@ -83,7 +83,7 @@ impl Renderable for Scene {
 impl UIElement for Scene {
     fn ui(&mut self, ui: &mut egui::Ui, renderer: &Renderer) {
         ui.label(self.descriptor.description);
-        ui.label(format!("time: {:.2}s", self.time));
+        ui.label(format!("Temps: {:.2}s", self.time));
 
         ui.columns(3, |columns| {
             if columns[0].button("Play").clicked() {

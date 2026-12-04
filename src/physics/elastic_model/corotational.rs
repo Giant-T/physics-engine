@@ -78,10 +78,11 @@ pub fn compute_delta_P(
     delta_lhs + delta_rhs
 }
 
+// Écrit par IA
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nalgebra::Rotation3;
+    use nalgebra::{Rotation3, Vector3};
 
     #[test]
     fn test_rest_state() {

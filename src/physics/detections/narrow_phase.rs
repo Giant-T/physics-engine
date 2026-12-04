@@ -1,12 +1,13 @@
 use nalgebra::{UnitVector3, Vector3};
 
-use crate::physics::detections::ContactData;
+use crate::physics::detections::{ContactData, ContactType};
 
 #[derive(Debug, PartialEq)]
 pub enum ContactDetection {
     PointTriangle,
     PointEdge,
     EdgeEdge,
+    PointTriangleAndEdgeEdge,
 }
 
 // basé sur: http://www.r-5.org/files/books/computers/algo-list/realtime-3d/Christer_Ericson-Real-Time_Collision_Detection-EN.pdf
@@ -16,6 +17,7 @@ impl ContactDetection {
             ContactDetection::PointTriangle => 3,
             ContactDetection::PointEdge => 9,
             ContactDetection::EdgeEdge => 9,
+            ContactDetection::PointTriangleAndEdgeEdge => 12,
         }
     }
 
@@ -76,6 +78,16 @@ impl ContactDetection {
                 }
                 contacts
             }
+            ContactDetection::PointTriangleAndEdgeEdge => {
+                let mut contacts =
+                    ContactDetection::EdgeEdge.detect(triangle_a, triangle_b, epsilon);
+                contacts.extend(
+                    ContactDetection::PointTriangle
+                        .detect(triangle_a, triangle_b, epsilon)
+                        .into_iter(),
+                );
+                contacts
+            }
         }
     }
 
@@ -111,6 +123,7 @@ impl ContactDetection {
             point: q,
             normal,
             depth: dist.abs(),
+            ty: ContactType::PointSurface,
         })
     }
 
@@ -137,6 +150,7 @@ impl ContactDetection {
             point: q,
             normal,
             depth: dist,
+            ty: ContactType::PointEdge,
         })
     }
 
@@ -163,6 +177,7 @@ impl ContactDetection {
                 point: *start1,
                 normal: UnitVector3::new_normalize(start2 - start1),
                 depth: dist,
+                ty: ContactType::EdgeEdge,
             });
         }
 
@@ -208,6 +223,7 @@ impl ContactDetection {
             point: c2,
             normal: UnitVector3::new_normalize(c2 - c1),
             depth: dist,
+            ty: ContactType::EdgeEdge,
         })
     }
 }

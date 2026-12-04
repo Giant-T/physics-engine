@@ -1,7 +1,7 @@
 use crate::physics::{
     aabb::AABBBNodeType,
     collisions::Plane,
-    detections::{Contact, ContactData, PairTraversable, PlaneContact},
+    detections::{Contact, ContactData, ContactType, PairTraversable, PlaneContact},
 };
 
 fn test_corners<T: PairTraversable>(
@@ -32,6 +32,7 @@ fn test_corners<T: PairTraversable>(
                     point: contact_point,
                     normal: plane.normal().clone(),
                     depth: distance,
+                    ty: ContactType::PointSurface,
                 },
             }));
         }

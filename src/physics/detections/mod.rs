@@ -10,7 +10,7 @@ mod pair_traversal;
 mod plane_body;
 
 pub use body::Body;
-pub use contacts::{BodyContact, Contact, ContactData, PlaneContact};
+pub use contacts::{BodyContact, Contact, ContactData, ContactType, PlaneContact};
 pub use detection_report::DetectionReport;
 pub use narrow_phase::ContactDetection;
 pub use pair_traversal::{PairTraversable, PairTraversal};

@@ -8,7 +8,7 @@ pub struct ConjugateGradient {
     residual: f64,
 }
 
-// Ecrire aider par IA pour essayer d'optimiser mon code
+// Ecriture aidée par IA pour essayer d'optimiser mon code
 impl ConjugateGradient {
     pub fn new(max_iterations: usize, tolerance: f64) -> Self {
         log::info!("ConjugateGradient::new");
@@ -103,7 +103,7 @@ impl ConjugateGradient {
     }
 }
 
-// TODO: Reverifier les tests
+// Tests écrit par IA
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -33,6 +33,7 @@ pub struct RigidBody {
     mesh: TriMesh,
     mesh_renderer: MeshRenderer,
     bounds: AABBTree,
+    last_position: Point3<f64>,
 }
 
 impl RigidBody {
@@ -70,6 +71,7 @@ impl RigidBody {
             mesh,
             mesh_renderer,
             bounds,
+            last_position: *position,
         }
     }
 
@@ -137,6 +139,7 @@ impl RigidBody {
     }
 
     pub fn integrate_position_and_rotation(&mut self, h: f64) {
+        self.last_position = self.transform.lock().unwrap().position();
         self.transform.lock().unwrap().translate(h * self.velocity);
 
         let new_rotation = self.integrate_rotation(h);
@@ -168,6 +171,10 @@ impl RigidBody {
 
     pub fn mass(&self) -> f64 {
         self.mass
+    }
+
+    pub fn position_squared_error(&self) -> f64 {
+        (self.last_position - self.transform.lock().unwrap().position()).norm_squared()
     }
 }
 
